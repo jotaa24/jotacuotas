@@ -2280,6 +2280,7 @@
 
     let cloudSyncTimer = null;
     let isSyncing = false;
+    let pendingPushAfterSync = false;
     let lastSyncAt = null;
     let monthlyChart = null;
     let lastChartSignature = '';
@@ -2685,7 +2686,10 @@ function out(obj) {
         const norm = normalizer(r);
         if (validator && !validator(norm)) continue;
         const delAt = deletedMap[norm.id] || 0;
-        if (delAt && delAt >= norm.updatedAt) continue;
+        if (delAt && delAt >= norm.updatedAt) {
+          changedLocal = true; // hay que subir el borrado a la nube
+          continue;
+        }
         byId.set(norm.id, norm);
       }
 
@@ -2755,11 +2759,13 @@ function out(obj) {
         // Gastos fijos (solo si la respuesta del script los incluye)
         if (Array.isArray(data.fixed)) {
           const remoteFixed = data.fixed.filter(x => x && x.name);
-          if (hadDirty || (remoteFixed.length === 0 && state.fixed.length > 0)) {
+          if (hadDirty) {
             const rf = mergeGeneric(state.fixed, remoteFixed, state.fixedDeletedMap, normalizeFixed, x => !!x.name);
             state.fixed = rf.merged;
             if (rf.needsPush) shouldPush = true;
           } else {
+            // La hoja es la fuente de verdad cuando no hay cambios locales sin subir
+            // (así un borrado en otro dispositivo nunca resucita al refrescar).
             state.fixed = remoteFixed.map(normalizeFixed);
           }
         }
@@ -2784,13 +2790,20 @@ function out(obj) {
         return false;
       } finally {
         isSyncing = false;
+        if (pendingPushAfterSync) {
+          pendingPushAfterSync = false;
+          scheduleCloudPush();
+        }
       }
     }
 
     async function pushToCloud(silent = false) {
       const url = getCloudUrl();
       if (!url) { setSyncUI('idle'); return false; }
-      if (isSyncing) return false;
+      if (isSyncing) {
+        pendingPushAfterSync = true;
+        return false;
+      }
       isSyncing = true;
       const sentRev = state.localRevision;
       setSyncUI('syncing', 'Subiendo cambios a Google Sheets...');
@@ -2814,12 +2827,11 @@ function out(obj) {
         if (state.localRevision === sentRev) {
           state.dirty = false;
           saveMeta();
-          setSyncUI('ok', `Guardado en la nube (${state.items.length} cuotas)`);
+          const extraFixed = state.fixed.length ? ` · ${state.fixed.length} fijos` : '';
+          setSyncUI('ok', `Guardado en la nube (${state.items.length} cuotas${extraFixed})`);
         } else {
           setSyncUI('syncing', 'Quedan cambios nuevos por subir...');
-          isSyncing = false;
-          scheduleCloudPush();
-          return true;
+          pendingPushAfterSync = true;
         }
         if (!silent) showToast('Guardado en Google Sheets');
         return true;
@@ -2829,6 +2841,10 @@ function out(obj) {
         return false;
       } finally {
         isSyncing = false;
+        if (pendingPushAfterSync) {
+          pendingPushAfterSync = false;
+          scheduleCloudPush();
+        }
       }
     }
 
