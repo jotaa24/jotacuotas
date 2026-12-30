@@ -35,6 +35,11 @@
   <!-- Chart.js (lazy-safe with offline fallback chart) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 
+  <!-- Firebase Compat SDK (Auth + Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+
   <style>
     :root {
       --linen: #F3F0EA;
@@ -183,6 +188,76 @@
     .security-pill.off { background: var(--ochre-soft); color: #8A6B37; border: 1px solid var(--ochre-border); }
     [data-theme="dark"] .security-pill.on { color: #A6C2AE; }
     [data-theme="dark"] .security-pill.off { color: #DBC08A; }
+
+    /* Firebase Auth Card */
+    .auth-card {
+      background: var(--linen);
+      border: 1px solid var(--taupe);
+      border-radius: var(--radius-lg);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .btn-google {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      padding: 0.7rem 1rem;
+      border-radius: var(--radius-md);
+      background: var(--ivory);
+      color: var(--charcoal);
+      border: 1px solid var(--taupe-strong);
+      font-weight: 600;
+      font-size: 0.875rem;
+      box-shadow: var(--shadow-xs);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn-google:hover:not(:disabled) { background: var(--stone); border-color: var(--sage-border); }
+    .btn-google:active:not(:disabled) { transform: scale(0.985); }
+    .user-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+    .user-avatar {
+      width: 2.35rem;
+      height: 2.35rem;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 1px solid var(--sage-border);
+      background: var(--sage-soft);
+      color: var(--sage-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+    .alt-sync-details {
+      border: 1px solid var(--taupe);
+      border-radius: var(--radius-md);
+      background: var(--ivory);
+      overflow: hidden;
+    }
+    .alt-sync-details > summary {
+      padding: 0.65rem 0.9rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .alt-sync-details > summary:hover { color: var(--charcoal); background: var(--linen); }
+    .alt-sync-body {
+      padding: 0.9rem;
+      border-top: 1px solid var(--taupe);
+      background: var(--linen);
+    }
 
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -1452,10 +1527,10 @@
         <button type="button" id="btn-theme-toggle" class="btn btn-secondary btn-icon" title="Cambiar modo claro / oscuro" aria-label="Cambiar tema claro u oscuro">
           <span id="theme-icon" data-icon="moon" data-size="16"></span>
         </button>
-        <button type="button" id="btn-open-sync" class="btn btn-secondary btn-sm" title="Sincronización con Google Sheets" aria-label="Sincronización con Google Sheets">
+        <button type="button" id="btn-open-sync" class="btn btn-secondary btn-sm" title="Tu cuenta y sincronización" aria-label="Tu cuenta y sincronización">
           <span id="sync-dot" class="sync-dot"></span>
           <span class="hide-xs" data-icon="cloud" data-size="15"></span>
-          <span id="sync-label" class="hide-xs">Nube</span>
+          <span id="sync-label" class="hide-xs">Entrar</span>
         </button>
         <button type="button" id="btn-open-import" class="btn btn-secondary btn-sm" title="Importar archivo (.docx, .txt, .csv, .json)" aria-label="Importar archivo">
           <span data-icon="upload" data-size="15"></span>
@@ -2001,13 +2076,13 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: SINCRONIZACIÓN NUBE ==================== -->
+  <!-- ==================== MODAL: CUENTA Y SINCRONIZACIÓN ==================== -->
   <div id="modal-sync" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-sync-title">
     <div class="card modal-panel modal-md">
       <div class="modal-header">
         <div>
           <h3 id="modal-sync-title" class="modal-title">Sincronizar PC y celular</h3>
-          <p class="modal-sub">Google Sheets con fusión segura (no pisa cambios recientes)</p>
+          <p class="modal-sub">Iniciá sesión con Google para guardar todo en tiempo real</p>
         </div>
         <button type="button" data-close-modal="modal-sync" class="btn btn-ghost btn-icon-sm" aria-label="Cerrar modal">
           <span data-icon="x" data-size="20"></span>
@@ -2018,65 +2093,107 @@
         <div class="sync-status-box">
           <div class="flex items-center gap-2">
             <span id="sync-modal-dot" class="sync-dot lg"></span>
-            <span id="sync-modal-status">Sin conectar a Google Sheets</span>
+            <span id="sync-modal-status">Iniciá sesión para sincronizar entre dispositivos</span>
           </div>
           <span id="sync-last-time" class="tabular" style="font-size:0.7rem;"></span>
         </div>
 
-        <div>
-          <label for="sync-url-input" class="field-label">URL de tu Web App (Google Apps Script)</label>
-          <input id="sync-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="input-matte font-mono" />
-          <p class="field-hint">La obtenés al implementar tu script como <strong>Aplicación web</strong>.</p>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between gap-2" style="margin-bottom:0.3rem;">
-            <label for="sync-token-input" class="field-label flex items-center gap-1.5" style="margin:0;">
-              <span data-icon="lock" data-size="13"></span><span>Token / PIN de acceso</span>
-            </label>
-            <span id="sync-security-pill" class="security-pill off">Sin token</span>
-          </div>
-          <div class="token-input-row">
-            <input id="sync-token-input" type="password" autocomplete="off" placeholder="Clave secreta para blindar tu hoja" class="input-matte font-mono" />
-            <button type="button" id="btn-toggle-token-vis" class="btn btn-secondary btn-icon" title="Mostrar u ocultar clave" aria-label="Mostrar u ocultar token">
-              <span id="token-eye-icon" data-icon="eye" data-size="16"></span>
-            </button>
-            <button type="button" id="btn-gen-token" class="btn btn-secondary btn-sm" title="Generar clave aleatoria segura">
-              <span data-icon="key" data-size="14"></span><span class="hide-xs">Generar</span>
+        <!-- Firebase Google Auth (Principal) -->
+        <div class="auth-card">
+          <div id="fb-signed-out-view" class="stack-3">
+            <p class="text-xs text-muted" style="margin:0; line-height:1.5;">
+              Entrá con tu cuenta de Google en tu PC y tu celu: tus <strong>cuotas y gastos fijos</strong> se guardan automáticamente y <strong>solo vos</strong> podés verlos.
+            </p>
+            <button type="button" id="btn-google-signin" class="btn-google">
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.6 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
+                <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+                <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+                <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
+              </svg>
+              <span>Continuar con Google</span>
             </button>
           </div>
-          <p class="field-hint">1) Tocá <strong>Generar</strong> → 2) <strong>Copiar script con este token</strong> → 3) Pegalo en Apps Script y publicá <em>Nueva versión</em> → 4) <strong>Conectar y sincronizar</strong>.</p>
+
+          <div id="fb-signed-in-view" class="hidden stack-3">
+            <div class="user-row">
+              <div id="fb-user-avatar" class="user-avatar">?</div>
+              <div style="min-width:0; flex:1;">
+                <div id="fb-user-name" class="font-semibold text-sm" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">—</div>
+                <div id="fb-user-email" class="text-xs text-muted" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">—</div>
+              </div>
+              <span class="security-pill on"><span data-icon="lock" data-size="11"></span><span>Privado</span></span>
+            </div>
+            <div class="flex items-center justify-between gap-2 wrap" style="border-top:1px solid var(--taupe); padding-top:0.65rem;">
+              <button type="button" id="btn-fb-sync-now" class="btn btn-secondary btn-xs">
+                <span data-icon="upload-cloud" data-size="13"></span><span>Sincronizar ahora</span>
+              </button>
+              <button type="button" id="btn-google-signout" class="btn btn-ghost-danger btn-xs">
+                Cerrar sesión
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2 wrap">
-          <button type="button" id="btn-sync-save" class="btn btn-primary btn-sm">
-            <span data-icon="link" data-size="14"></span>
-            <span>Conectar y sincronizar</span>
-          </button>
-          <button type="button" id="btn-sync-pull" class="btn btn-secondary btn-sm">
-            <span data-icon="download-cloud" data-size="14"></span>
-            <span>Traer y fusionar</span>
-          </button>
-          <button type="button" id="btn-sync-push" class="btn btn-secondary btn-sm">
-            <span data-icon="upload-cloud" data-size="14"></span>
-            <span>Subir actuales</span>
-          </button>
-        </div>
+        <!-- Opción alternativa: Google Sheets (colapsada) -->
+        <details class="alt-sync-details" id="sheets-alt-details">
+          <summary>Opción avanzada: usar Google Sheets (Apps Script) en lugar de tu cuenta Google</summary>
+          <div class="alt-sync-body stack-3">
+            <div>
+              <label for="sync-url-input" class="field-label">URL de tu Web App (Google Apps Script)</label>
+              <input id="sync-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="input-matte font-mono" />
+              <p class="field-hint">La obtenés al implementar tu script como <strong>Aplicación web</strong>.</p>
+            </div>
 
-        <details class="code-details" id="gas-details">
-          <summary>Código Google Apps Script (soporta Cuotas + Fijos + Token + fechas limpias)</summary>
-          <div style="position:relative;">
-            <button type="button" id="btn-copy-gas" class="btn btn-secondary btn-xs" style="position:absolute; top:0.5rem; right:0.5rem;">
-              <span data-icon="copy" data-size="12"></span><span>Copiar script con este token</span>
-            </button>
-            <pre id="gas-snippet"></pre>
+            <div>
+              <div class="flex items-center justify-between gap-2" style="margin-bottom:0.3rem;">
+                <label for="sync-token-input" class="field-label flex items-center gap-1.5" style="margin:0;">
+                  <span data-icon="lock" data-size="13"></span><span>Token / PIN de acceso</span>
+                </label>
+                <span id="sync-security-pill" class="security-pill off">Sin token</span>
+              </div>
+              <div class="token-input-row">
+                <input id="sync-token-input" type="password" autocomplete="off" placeholder="Clave secreta para blindar tu hoja" class="input-matte font-mono" />
+                <button type="button" id="btn-toggle-token-vis" class="btn btn-secondary btn-icon" title="Mostrar u ocultar clave" aria-label="Mostrar u ocultar token">
+                  <span id="token-eye-icon" data-icon="eye" data-size="16"></span>
+                </button>
+                <button type="button" id="btn-gen-token" class="btn btn-secondary btn-sm" title="Generar clave aleatoria segura">
+                  <span data-icon="key" data-size="14"></span><span class="hide-xs">Generar</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 wrap">
+              <button type="button" id="btn-sync-save" class="btn btn-primary btn-sm">
+                <span data-icon="link" data-size="14"></span>
+                <span>Conectar y sincronizar</span>
+              </button>
+              <button type="button" id="btn-sync-pull" class="btn btn-secondary btn-sm">
+                <span data-icon="download-cloud" data-size="14"></span>
+                <span>Traer y fusionar</span>
+              </button>
+              <button type="button" id="btn-sync-push" class="btn btn-secondary btn-sm">
+                <span data-icon="upload-cloud" data-size="14"></span>
+                <span>Subir actuales</span>
+              </button>
+            </div>
+
+            <details class="code-details" id="gas-details">
+              <summary>Código Google Apps Script (Cuotas + Fijos + Token)</summary>
+              <div style="position:relative;">
+                <button type="button" id="btn-copy-gas" class="btn btn-secondary btn-xs" style="position:absolute; top:0.5rem; right:0.5rem;">
+                  <span data-icon="copy" data-size="12"></span><span>Copiar script con este token</span>
+                </button>
+                <pre id="gas-snippet"></pre>
+              </div>
+            </details>
+
+            <div class="flex items-center justify-between gap-2 text-xs" style="border-top:1px solid var(--taupe); padding-top:0.65rem;">
+              <span class="text-muted">Solo se usa si no iniciaste sesión con Google.</span>
+              <button type="button" id="btn-sync-disconnect" class="btn-ghost-danger" style="font-weight:600; padding:0.25rem 0.5rem; border-radius:0.45rem;">Desconectar Sheets</button>
+            </div>
           </div>
         </details>
-
-        <div class="flex items-center justify-between gap-2 text-xs" style="border-top:1px solid var(--taupe); padding-top:0.75rem;">
-          <span class="text-muted">Las ediciones se suben solas y se fusionan con <code>updatedAt</code>.</span>
-          <button type="button" id="btn-sync-disconnect" class="btn-ghost-danger" style="font-weight:600; padding:0.25rem 0.5rem; border-radius:0.45rem;">Desconectar</button>
-        </div>
       </div>
     </div>
   </div>
@@ -2443,6 +2560,206 @@
       } catch (e) {}
     }
 
+    // Configuración pública de Firebase (la seguridad la garantizan las reglas de Firestore)
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDgkOLIKnTJdOMrlv3EfHawBgzg9pvMBVc",
+      authDomain: "jotacuotas.firebaseapp.com",
+      projectId: "jotacuotas",
+      storageBucket: "jotacuotas.firebasestorage.app",
+      messagingSenderId: "804154233763",
+      appId: "1:804154233763:web:d49d80dd5162be1e1e0016",
+    };
+
+    let fbAuth = null;
+    let fbDb = null;
+    let fbUser = null;
+    let fbUnsub = null;
+    let fbInitialLoaded = false;
+    let isApplyingRemote = false;
+
+    function isFirebaseReady() {
+      return !!(fbAuth && fbDb && FIREBASE_CONFIG.apiKey);
+    }
+
+    function getUserDocRef() {
+      if (!fbDb || !fbUser) return null;
+      return fbDb.collection('users').doc(fbUser.uid).collection('data').doc('main');
+    }
+
+    function updateAuthUI() {
+      const outView = document.getElementById('fb-signed-out-view');
+      const inView = document.getElementById('fb-signed-in-view');
+      if (!outView || !inView) return;
+      if (fbUser) {
+        outView.classList.add('hidden');
+        inView.classList.remove('hidden');
+        const name = fbUser.displayName || fbUser.email || 'Usuario';
+        document.getElementById('fb-user-name').textContent = name;
+        document.getElementById('fb-user-email').textContent = fbUser.email || '';
+        const avatar = document.getElementById('fb-user-avatar');
+        if (fbUser.photoURL) {
+          avatar.innerHTML = `<img src="${escapeHtml(fbUser.photoURL)}" alt="" style="width:100%;height:100%;border-radius:999px;object-fit:cover;" referrerpolicy="no-referrer" />`;
+        } else {
+          avatar.textContent = name.trim().charAt(0).toUpperCase() || '?';
+        }
+      } else {
+        outView.classList.remove('hidden');
+        inView.classList.add('hidden');
+      }
+    }
+
+    async function pushToFirestore(silent = true) {
+      const ref = getUserDocRef();
+      if (!ref) return false;
+      const sentRev = state.localRevision;
+      setSyncUI('syncing', 'Guardando en tu cuenta Google...');
+      try {
+        await ref.set({
+          items: state.items,
+          fixed: state.fixed,
+          clientUpdatedAt: Date.now(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+        lastSyncAt = new Date();
+        if (state.localRevision === sentRev) {
+          state.dirty = false;
+          saveMeta();
+          const extraFixed = state.fixed.length ? ` · ${state.fixed.length} fijos` : '';
+          setSyncUI('ok', `Sincronizado (${state.items.length} cuotas${extraFixed})`);
+        } else {
+          pendingPushAfterSync = true;
+        }
+        if (!silent) showToast('Sincronizado en tu cuenta Google');
+        return true;
+      } catch (err) {
+        setSyncUI('error', 'Error al guardar en Firebase: ' + (err.message || 'revisá conexión'));
+        if (!silent) showToast('Error al guardar en tu cuenta', { tone: 'clay' });
+        return false;
+      } finally {
+        if (pendingPushAfterSync) {
+          pendingPushAfterSync = false;
+          scheduleCloudPush();
+        }
+      }
+    }
+
+    function subscribeUserDoc() {
+      if (fbUnsub) { fbUnsub(); fbUnsub = null; }
+      const ref = getUserDocRef();
+      if (!ref) return;
+      fbInitialLoaded = false;
+      setSyncUI('syncing', 'Conectando con tu cuenta Google...');
+
+      fbUnsub = ref.onSnapshot(async (snap) => {
+        // Ignorar ecos locales pendientes de confirmar por servidor
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+
+        if (!snap.exists) {
+          fbInitialLoaded = true;
+          // Primera vez con esta cuenta Google: migrar datos locales automáticamente (cero pérdida!)
+          if (state.items.length > 0 || state.fixed.length > 0) {
+            await pushToFirestore(true);
+            showToast('¡Tus datos se guardaron en tu cuenta Google!');
+          } else {
+            lastSyncAt = new Date();
+            setSyncUI('ok', 'Cuenta conectada (0 cuotas)');
+          }
+          return;
+        }
+
+        const data = snap.data() || {};
+        const remoteItems = Array.isArray(data.items) ? data.items.filter(x => x && x.date).map(normalizeItem).filter(x => isValidISODate(x.date)) : [];
+        const remoteFixed = Array.isArray(data.fixed) ? data.fixed.filter(x => x && x.name).map(normalizeFixed) : [];
+
+        let finalItems = remoteItems;
+        let finalFixed = remoteFixed;
+        let shouldPush = false;
+
+        if (!fbInitialLoaded && state.dirty) {
+          const ri = mergeGeneric(state.items, remoteItems, state.deletedMap, normalizeItem, x => isValidISODate(x.date));
+          const rf = mergeGeneric(state.fixed, remoteFixed, state.fixedDeletedMap, normalizeFixed, x => !!x.name);
+          finalItems = ri.merged;
+          finalFixed = rf.merged;
+          shouldPush = ri.needsPush || rf.needsPush;
+        }
+
+        fbInitialLoaded = true;
+        isApplyingRemote = true;
+        state.items = finalItems;
+        state.fixed = finalFixed;
+        state.dirty = shouldPush;
+        saveState({ skipCloud: true, markDirty: false });
+        refreshUI('all');
+        isApplyingRemote = false;
+
+        lastSyncAt = new Date();
+        const extraFixed = state.fixed.length ? ` · ${state.fixed.length} fijos` : '';
+        setSyncUI(shouldPush ? 'syncing' : 'ok', `En tiempo real (${state.items.length} cuotas${extraFixed})`);
+
+        if (shouldPush) await pushToFirestore(true);
+      }, (err) => {
+        setSyncUI('error', 'Error de sincronización: ' + (err.message || 'sin permiso'));
+      });
+    }
+
+    function initFirebase() {
+      if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.apiKey) return;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+
+        // Completar si volvió de signInWithRedirect (celulares / navegadores estrictos)
+        fbAuth.getRedirectResult().catch(() => {});
+
+        fbAuth.onAuthStateChanged((user) => {
+          fbUser = user || null;
+          updateAuthUI();
+          if (fbUser) {
+            if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
+            subscribeUserDoc();
+          } else {
+            if (fbUnsub) { fbUnsub(); fbUnsub = null; }
+            if (getCloudUrl()) {
+              pullFromCloud(true);
+            } else {
+              setSyncUI('idle');
+            }
+          }
+        });
+      } catch (err) {
+        console.warn('Firebase init skipped:', err);
+      }
+    }
+
+    async function signInWithGoogle() {
+      if (!isFirebaseReady()) {
+        showToast('Firebase todavía está cargando, probá en 2 segundos', { tone: 'ochre' });
+        return;
+      }
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        await fbAuth.signInWithPopup(provider);
+        showToast('¡Sesión iniciada con Google!');
+      } catch (err) {
+        const code = err && err.code;
+        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+          await fbAuth.signInWithRedirect(provider);
+        } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+          showToast('No se pudo iniciar sesión: ' + (err.message || code), { tone: 'clay' });
+        }
+      }
+    }
+
+    async function signOutGoogle() {
+      if (!fbAuth) return;
+      if (fbUnsub) { fbUnsub(); fbUnsub = null; }
+      await fbAuth.signOut();
+      lastSyncAt = null;
+      showToast('Sesión cerrada (tus datos siguen seguros en Google)');
+    }
+
     function saveState({ skipCloud = false, markDirty = true } = {}) {
       if (markDirty) {
         state.localRevision++;
@@ -2454,10 +2771,11 @@
       } catch (e) {}
       saveMeta();
 
-      if (!skipCloud && getCloudUrl()) {
+      if (skipCloud || isApplyingRemote) return;
+      if (fbUser || getCloudUrl()) {
         scheduleCloudPush();
-      } else if (state.dirty && getCloudUrl()) {
-        setSyncUI('dirty', 'Cambios locales sin subir');
+      } else if (state.dirty) {
+        setSyncUI('idle');
       }
     }
 
@@ -2645,11 +2963,11 @@ function out(obj) {
       if (!dot || !label) return;
 
       const map = {
-        idle: { cls: '', lbl: 'Nube', msg: 'Sin conectar a Google Sheets' },
-        syncing: { cls: 'syncing', lbl: 'Sincronizando...', msg: 'Sincronizando con Google Sheets...' },
+        idle: { cls: '', lbl: 'Entrar', msg: 'Iniciá sesión con Google para sincronizar' },
+        syncing: { cls: 'syncing', lbl: 'Sincronizando...', msg: 'Sincronizando...' },
         ok: { cls: 'ok', lbl: 'Al día', msg: 'Conectado y sincronizado' },
         dirty: { cls: 'dirty', lbl: 'Pendiente', msg: 'Cambios locales pendientes de subir' },
-        error: { cls: 'error', lbl: 'Error', msg: 'No se pudo conectar con la hoja' },
+        error: { cls: 'error', lbl: 'Error', msg: 'Error de sincronización' },
       };
       const cfg = map[status] || map.idle;
       dot.className = `sync-dot ${cfg.cls}`;
@@ -2671,11 +2989,12 @@ function out(obj) {
 
     function scheduleCloudPush() {
       if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
-      setSyncUI('syncing', 'Guardando cambios en la nube...');
+      setSyncUI('syncing', fbUser ? 'Guardando en tu cuenta Google...' : 'Guardando cambios en la nube...');
       cloudSyncTimer = setTimeout(() => {
         cloudSyncTimer = null;
-        pushToCloud(true);
-      }, 700);
+        if (fbUser) pushToFirestore(true);
+        else pushToCloud(true);
+      }, fbUser ? 420 : 700);
     }
 
     function mergeGeneric(localList, remoteList, deletedMap, normalizer, validator) {
@@ -4355,20 +4674,22 @@ function out(obj) {
       countdownInterval = setInterval(updateCountdown, 1000);
       document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
 
-      // Re-renderizar gráfico cuando termine de cargar Chart.js (defer)
+      // Re-renderizar gráfico y Firebase cuando terminen de cargar scripts defer
       window.addEventListener('load', () => {
         if (typeof Chart !== 'undefined' && !monthlyChart) renderMonthlyChart(true);
+        if (!fbAuth) initFirebase();
       });
 
-      // Sync inicial
-      if (getCloudUrl()) {
+      // Inicializar Firebase Auth + Firestore (o Sheets como alternativa)
+      initFirebase();
+      if (!fbUser && getCloudUrl()) {
         if (state.dirty) setSyncUI('dirty');
         pullFromCloud(true);
-      } else {
+      } else if (!fbUser) {
         setSyncUI('idle');
       }
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && getCloudUrl() && !cloudSyncTimer) pullFromCloud(true);
+        if (!document.hidden && !fbUser && getCloudUrl() && !cloudSyncTimer) pullFromCloud(true);
       });
 
       // Navegación
@@ -4566,7 +4887,11 @@ function out(obj) {
         }
       });
 
-      // Sync buttons
+      // Sync buttons (Google Auth + Sheets alternativa)
+      document.getElementById('btn-google-signin').addEventListener('click', signInWithGoogle);
+      document.getElementById('btn-google-signout').addEventListener('click', signOutGoogle);
+      document.getElementById('btn-fb-sync-now').addEventListener('click', () => pushToFirestore(false));
+
       document.getElementById('btn-sync-save').addEventListener('click', async () => {
         const val = document.getElementById('sync-url-input').value.trim();
         const tok = document.getElementById('sync-token-input').value.trim();
