@@ -1466,6 +1466,28 @@
       .kpi-val { font-size: 1.15rem; }
     }
 
+    /* Importación inteligente: una tarjeta por compra */
+    .draft-card {
+      background: var(--linen);
+      border: 1px solid var(--taupe);
+      border-radius: var(--radius-md);
+      padding: 0.8rem 0.9rem;
+    }
+    .draft-name { font-weight: 600; font-size: 0.9rem; word-break: break-word; }
+    .draft-sum { margin-top: 0.1rem; }
+    .draft-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      gap: 0.65rem;
+      margin-top: 0.65rem;
+    }
+    .stepper { display: flex; align-items: center; gap: 0.35rem; }
+    .stepper input { width: 4.4rem; text-align: center; padding: 0.42rem 0.3rem; }
+    .import-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    @media (max-width: 440px) {
+      .brand > div:last-child { display: none; }
+    }
+
     /* Utility text/layout helpers */
     .flex { display: flex; }
     .items-center { align-items: center; }
@@ -1524,6 +1546,9 @@
       </nav>
 
       <div class="header-actions">
+        <button type="button" id="btn-privacy-toggle" class="btn btn-secondary btn-icon" aria-pressed="false" title="Ocultar montos" aria-label="Ocultar o mostrar montos">
+          <span id="privacy-icon" data-icon="eye" data-size="16"></span>
+        </button>
         <button type="button" id="btn-theme-toggle" class="btn btn-secondary btn-icon" title="Cambiar modo claro / oscuro" aria-label="Cambiar tema claro u oscuro">
           <span id="theme-icon" data-icon="moon" data-size="16"></span>
         </button>
@@ -1871,7 +1896,7 @@
       <div class="modal-header">
         <div>
           <h3 id="modal-import-title" class="modal-title">Importar archivo de cuotas</h3>
-          <p class="modal-sub">Soporta Word (.docx con tachado = pagada), .txt, .csv, .json o texto pegado</p>
+          <p class="modal-sub">Captura o foto (con IA), Word (.docx), .txt, .csv, .json o texto escrito como quieras</p>
         </div>
         <button type="button" data-close-modal="modal-import" class="btn btn-ghost btn-icon-sm" aria-label="Cerrar modal">
           <span data-icon="x" data-size="20"></span>
@@ -1880,18 +1905,43 @@
 
       <div class="modal-body stack-4">
         <label id="drop-zone" class="drop-zone">
-          <input id="import-file-input" type="file" accept=".docx,.txt,.csv,.json" class="sr-only" />
+          <input id="import-file-input" type="file" accept=".docx,.txt,.csv,.json,image/*" class="sr-only" />
           <div class="drop-icon" data-icon="file-up" data-size="22"></div>
           <p style="margin:0; font-size:0.875rem; font-weight:500;">Arrastrá tu archivo acá o hacé clic para elegirlo</p>
-          <p style="margin:0.25rem 0 0; font-size:0.75rem; color:var(--muted);">.docx · .txt · .csv · .json</p>
+          <p style="margin:0.25rem 0 0; font-size:0.75rem; color:var(--muted);">.docx · .txt · .csv · .json · imágenes</p>
         </label>
+
+        <div class="import-tools">
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            <input id="import-image-input" type="file" accept="image/*" class="sr-only" />
+            <span data-icon="image" data-size="15"></span><span>Leer captura o foto con IA</span>
+          </label>
+          <span id="ai-mode-pill" class="security-pill off">Modo gratis (OCR)</span>
+          <span class="text-xs text-muted">También podés pegar una captura con Ctrl + V</span>
+        </div>
+        <div id="import-ai-status" class="sync-status-box hidden">
+          <div class="flex items-center gap-2">
+            <span id="import-ai-dot" class="sync-dot lg"></span>
+            <span id="import-ai-status-text"></span>
+          </div>
+        </div>
+        <details class="alt-sync-details">
+          <summary>Mejorar la lectura con la IA de Google (opcional y gratis)</summary>
+          <div class="alt-sync-body stack-3">
+            <div>
+              <label for="gemini-key-input" class="field-label">Clave de Gemini (API key)</label>
+              <input id="gemini-key-input" type="password" autocomplete="off" placeholder="AIza…" class="input-matte font-mono" />
+              <p class="field-hint">Sin clave, la app lee el texto de la imagen dentro de tu dispositivo (OCR) y no envía nada. Con clave, Gemini entiende la captura completa (la imagen se envía a Google). Conseguila gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--sage); text-decoration:underline;">aistudio.google.com/apikey</a>. Se guarda solo en este dispositivo.</p>
+            </div>
+          </div>
+        </details>
 
         <div>
           <div class="flex items-center justify-between" style="margin-bottom:0.35rem;">
-            <label for="import-paste-text" class="field-label" style="margin:0;">O pegá las líneas directamente:</label>
+            <label for="import-paste-text" class="field-label" style="margin:0;">Escribí o pegá tus cuotas como quieras (una compra por línea):</label>
             <button type="button" id="btn-parse-paste" class="btn-link">Analizar texto</button>
           </div>
-          <textarea id="import-paste-text" rows="3" placeholder="Ejemplo:&#10;15 ENE - $18.500 (Zapatillas - Cuota 1 de 3)&#10;20/02/2027 - $18.500 (Zapatillas - Cuota 2 de 3) [PAGADA]" class="input-matte font-mono"></textarea>
+          <textarea id="import-paste-text" rows="4" placeholder="Escribí como te salga, por ejemplo:&#10;zapas adidas 250000 6 cuotas mensuales, pagué 3&#10;perfume 35 mil en 3 cuotas semanales&#10;heladera 6 cuotas de 85.000 desde 15/01, pagué 2" class="input-matte font-mono"></textarea>
         </div>
 
         <div id="import-preview-wrap" class="hidden stack-3">
@@ -1908,6 +1958,7 @@
               </label>
             </div>
           </div>
+          <div id="import-drafts" class="stack-2"></div>
           <div class="preview-table-wrap">
             <table class="preview-table">
               <thead>
@@ -1943,8 +1994,8 @@
 
       <div class="modal-body stack-4">
         <div id="add-mode-switch" class="mode-switch">
-          <button type="button" data-add-mode="single" class="active">Una cuota</button>
-          <button type="button" data-add-mode="plan">Plan en cuotas</button>
+          <button type="button" data-add-mode="plan" class="active">Plan en cuotas</button>
+          <button type="button" data-add-mode="single">Una cuota</button>
         </div>
 
         <form id="form-installment" class="stack-3">
@@ -2007,6 +2058,12 @@
           <div>
             <label for="form-notes" class="field-label">Nota / Comprobante (opcional)</label>
             <input id="form-notes" type="text" maxlength="160" placeholder="Ej: Transferencia MP, débito automático, recargo..." class="input-matte" />
+          </div>
+
+          <div id="wrap-paid-count" class="hidden">
+            <label for="form-paid-count" class="field-label">¿Cuántas cuotas ya pagaste?</label>
+            <input id="form-paid-count" type="number" inputmode="numeric" min="0" value="0" class="input-matte tabular" />
+            <p class="field-hint">Dejá 0 si todavía no pagaste ninguna. Las primeras cuotas del plan quedan marcadas como pagadas.</p>
           </div>
 
           <p id="form-plan-preview" class="plan-preview hidden"></p>
@@ -2272,6 +2329,9 @@
       DEFAULT_CLOUD_URL: '',
       DEFAULT_SYNC_TOKEN: '',
       JSZIP_CDN: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+      TESSERACT_CDN: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+      GEMINI_KEY_KEY: 'gestor_cuotas_gemini_key_v1',
+      PRIVACY_KEY: 'gestor_cuotas_privacy_v1',
     };
 
     // PWA Manifest dinámico (evita archivo externo)
@@ -2341,6 +2401,7 @@
       'eye': '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
       'eye-off': '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
       'key': '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+      'image': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
       'chevron-left': '<path d="m15 18-6-6 6-6"/>',
       'chevron-right': '<path d="m9 18 6-6-6-6"/>',
       'pause': '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
@@ -2381,6 +2442,8 @@
         return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
       })(),
       fixedCategoryFilter: 'all',
+      hideAmounts: (() => { try { return localStorage.getItem(APP_CONFIG.PRIVACY_KEY) === '1'; } catch (e) { return false; } })(),
+      importDrafts: [],
       localRevision: 0,      // se incrementa en cada cambio local
       dirty: false,          // hay cambios pendientes de subir
       tab: 'inicio',
@@ -3170,7 +3233,9 @@ function out(obj) {
     // =========================================================================
     // UTILIDADES DE FECHA, FORMATO Y UI
     // =========================================================================
-    function formatARS(val, withCents = false) {
+    // reveal=true muestra el número real aunque estén ocultos los montos (formularios, copiar, importar)
+    function formatARS(val, withCents = false, reveal = false) {
+      if (state.hideAmounts && !reveal) return '$ ••••••';
       const n = Number(val) || 0;
       const hasCents = withCents || Math.abs(n - Math.round(n)) > 0.001;
       return '$ ' + n.toLocaleString('es-AR', {
@@ -3441,6 +3506,7 @@ function out(obj) {
       document.getElementById('add-mode-switch').classList.add('hidden');
       document.getElementById('wrap-single-status').classList.remove('hidden');
       document.getElementById('wrap-plan-freq').classList.add('hidden');
+      document.getElementById('wrap-paid-count').classList.add('hidden');
       document.getElementById('form-plan-preview').classList.add('hidden');
       document.getElementById('form-date-label').textContent = 'Fecha de vencimiento';
       document.getElementById('form-num-label').textContent = 'N° de cuota';
@@ -3471,7 +3537,7 @@ function out(obj) {
       document.getElementById('form-installment').reset();
       document.getElementById('form-date').value = toISO(new Date());
       document.getElementById('form-paid-date').value = toISO(new Date());
-      setAddMode('single');
+      setAddMode('plan');
       updateAccountsDatalist();
       openModal('modal-add');
     }
@@ -3485,6 +3551,7 @@ function out(obj) {
       const isPlan = mode === 'plan';
       document.getElementById('wrap-single-status').classList.toggle('hidden', isPlan);
       document.getElementById('wrap-plan-freq').classList.toggle('hidden', !isPlan);
+      document.getElementById('wrap-paid-count').classList.toggle('hidden', !isPlan);
       document.getElementById('form-plan-preview').classList.toggle('hidden', !isPlan);
       document.getElementById('form-date-label').textContent = isPlan ? 'Primera cuota' : 'Fecha de vencimiento';
       document.getElementById('form-num-label').textContent = isPlan ? 'Cuota inicial' : 'N° de cuota';
@@ -3520,7 +3587,9 @@ function out(obj) {
           : new Date(base.getFullYear(), base.getMonth(), base.getDate() + (count - 1) * (freq === 'biweekly' ? 14 : 7));
         rangeTxt = ` (${formatDateCompact(dateStr)} → ${formatDateCompact(toISO(last))})`;
       }
-      el.textContent = `Se crearán ${count} cuotas (de la ${startNum} a la ${startNum + count - 1}) por ${formatARS(amount * count, true)}${rangeTxt}.`;
+      const paidN = Math.max(0, Math.min(count, Math.floor(Number(document.getElementById('form-paid-count').value) || 0)));
+      el.textContent = `Se crearán ${count} cuotas (de la ${startNum} a la ${startNum + count - 1}) por ${formatARS(amount * count, true, true)}${rangeTxt}.`
+        + (paidN ? ` ${paidN} ya ${paidN === 1 ? 'pagada' : 'pagadas'}, ${count - paidN} por pagar.` : '');
     }
 
     function updateAccountsDatalist() {
@@ -3787,7 +3856,7 @@ function out(obj) {
       const pendValues = keys.map(k => Math.round((pendMap[k] || 0) * 100) / 100);
       const paidValues = keys.map(k => Math.round((paidMap[k] || 0) * 100) / 100);
 
-      const sig = `${isDarkTheme() ? 'd' : 'l'}|${state.chartMode}|${keys.join(',')}|${pendValues.join(',')}|${paidValues.join(',')}`;
+      const sig = `${isDarkTheme() ? 'd' : 'l'}|${state.hideAmounts ? 'h' : 's'}|${state.chartMode}|${keys.join(',')}|${pendValues.join(',')}|${paidValues.join(',')}`;
       if (!force && sig === lastChartSignature) return;
       lastChartSignature = sig;
 
@@ -3906,7 +3975,7 @@ function out(obj) {
               ticks: {
                 color: tickColor,
                 font: { size: 11 },
-                callback: v => '$' + (v >= 1000 ? Math.round(v / 1000) + 'k' : v),
+                callback: v => state.hideAmounts ? '' : '$' + (v >= 1000 ? Math.round(v / 1000) + 'k' : v),
               },
             },
           },
@@ -4488,7 +4557,7 @@ function out(obj) {
       }
       return items.map(it => (
         byNameAmounts[it.name] && byNameAmounts[it.name].size > 1
-          ? { ...it, account: `${it.name} · ${formatARS(it.amount)}` }
+          ? { ...it, account: `${it.name} · ${formatARS(it.amount, false, true)}` }
           : it
       ));
     }
@@ -4586,38 +4655,12 @@ function out(obj) {
       return assignSmartAccounts(parsed);
     }
 
-    function showImportPreview(items) {
-      state.importPreview = items;
-      const wrap = document.getElementById('import-preview-wrap');
-      const btn = document.getElementById('btn-confirm-import');
-      if (items.length === 0) {
-        wrap.classList.add('hidden');
-        btn.disabled = true;
-        showToast('No se detectaron cuotas válidas', { tone: 'clay' });
-        return;
-      }
-      const pendCount = items.filter(x => !x.paid).length;
-      const paidCount = items.filter(x => x.paid).length;
-      document.getElementById('import-preview-stats').textContent =
-        `Detectadas: ${items.length} (${pendCount} pend., ${paidCount} pag.)`;
-
-      const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date));
-      document.getElementById('import-preview-body').innerHTML = sorted.map(it => `
-        <tr>
-          <td class="tabular text-muted nowrap">${formatDateCompact(it.date)}</td>
-          <td>${escapeHtml(it.name)} <span class="text-muted">(${it.num}/${it.total})</span></td>
-          <td class="text-right tabular font-medium nowrap">${formatARS(it.amount)}</td>
-          <td class="text-center">${it.paid ? '<span class="text-sage-dark font-medium">Pagada</span>' : '<span style="color:var(--ochre); font-weight:500;">Pendiente</span>'}</td>
-        </tr>
-      `).join('');
-
-      wrap.classList.remove('hidden');
-      btn.disabled = false;
-    }
-
     async function handleImportFile(file) {
       if (!file) return;
       const ext = file.name.split('.').pop().toLowerCase();
+      if ((file.type && file.type.startsWith('image/')) || /^(png|jpe?g|webp|heic|heif|bmp|gif)$/.test(ext)) {
+        return handleImportImage(file);
+      }
       try {
         let items = [];
         if (ext === 'docx') {
@@ -4637,8 +4680,10 @@ function out(obj) {
         } else if (ext === 'csv') {
           items = parseCsvText(await file.text());
         } else {
-          const lines = (await file.text()).replace(/^\uFEFF/, '').split(/\r?\n/);
-          items = assignSmartAccounts(lines.map(l => parseLineToItem(l, false)).filter(Boolean));
+          const built = buildDraftsFromText((await file.text()).replace(/^\uFEFF/, ''));
+          notifySkippedLines(built.skipped);
+          showImportDrafts(built.drafts);
+          return;
         }
         showImportPreview(items);
       } catch (err) {
@@ -4664,15 +4709,742 @@ function out(obj) {
     }
 
     // =========================================================================
+    // IMPORTACIÓN INTELIGENTE · texto libre, capturas (IA / OCR) y cuotas ya pagadas
+    // =========================================================================
+    const NUM_WORDS = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, dieciocho: 18, veinte: 20, veinticuatro: 24 };
+    const NUM_WORDS_RE = Object.keys(NUM_WORDS).sort((a, b) => b.length - a.length).join('|');
+    const WEEKDAYS_ES = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
+    const MONTH_NAMES_RE = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic';
+    const FREQ_LABEL = { monthly: 'mensual', weekly: 'semanal', biweekly: 'quincenal' };
+    const NAME_STOPWORDS = new Set(['en', 'de', 'del', 'a', 'al', 'por', 'x', 'la', 'el', 'los', 'las', 'y', 'con', 'desde', 'hasta', 'cuota', 'cuotas', 'cuot', 'pago', 'pagos', 'ya', 'total', 'precio', 'sale', 'vale', 'cada', 'una', 'un', 'mes', 'meses', 'sin', 'interes', 'intereses', 'me', 'quedan', 'faltan', 'vence', 'vencen', 'arranca', 'empieza', 'comienza', 'primera', 'dia', 'aprox', 'pagas', 'paga', 'pagadas', 'pagada', 'mensual', 'mensuales', 'semanal', 'semanales', 'quincenal', 'quincenales', 'que', 'es', 'son', 'fue', 'esta', 'estan', 'hoy', 'pesos', 'ars', 'siguiente', 'proxima']);
+
+    function foldAccents(s) {
+      return s.replace(/[áàäâ]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i').replace(/[óòöô]/g, 'o').replace(/[úùüû]/g, 'u');
+    }
+
+    function numFromWord(s) {
+      return /^\d+$/.test(s) ? Number(s) : (NUM_WORDS[s] || 0);
+    }
+
+    function monthIdxFromName(n) {
+      const abbr = foldAccents(String(n).toLowerCase()).slice(0, 3);
+      return ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(abbr === 'set' ? 'sep' : abbr);
+    }
+
+    // "250k", "35 mil", "1,5 millones", "250.000", "250000"
+    function parseMoneyToken(numStr, suffix) {
+      const sfx = String(suffix || '').toLowerCase();
+      const clean = String(numStr).replace(/[.,]+$/, '');
+      if (!sfx) return parseArgentineAmount(clean);
+      let s = clean;
+      if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+      else s = s.replace(',', '.');
+      const base = parseFloat(s) || 0;
+      const mult = (sfx === 'k' || sfx === 'mil') ? 1000 : 1000000;
+      return Math.round(base * mult * 100) / 100;
+    }
+
+    function paidDateISO(iso) {
+      const t = toISO(new Date());
+      return iso < t ? iso : t;
+    }
+
+    // Próxima fecha (hoy incluido) que cae en ese día del mes
+    function nextOccurrence(day, today) {
+      const mk = (yy, mm) => {
+        const last = new Date(yy, mm + 1, 0).getDate();
+        return new Date(yy, mm, Math.min(day, last));
+      };
+      let c = mk(today.getFullYear(), today.getMonth());
+      if (c < today) c = mk(today.getFullYear(), today.getMonth() + 1);
+      return c;
+    }
+
+    function nextWeekday(wd, today) {
+      const add = (wd - today.getDay() + 7) % 7;
+      return new Date(today.getFullYear(), today.getMonth(), today.getDate() + add);
+    }
+
+    function dateFromDM(day, monthIdx, year, preferPast, today) {
+      if (year) return new Date(year, monthIdx, day);
+      let c = new Date(today.getFullYear(), monthIdx, day);
+      if (preferPast) {
+        if (c > today) c = new Date(today.getFullYear() - 1, monthIdx, day);
+      } else if (c < today) {
+        c = new Date(today.getFullYear() + 1, monthIdx, day);
+      }
+      return c;
+    }
+
+    // Interpreta UNA línea escrita "como salga", en cualquier orden. Ej:
+    //   "zapas adidas 250000 6 cuotas mensuales, pague 3"
+    //   "perfume 35k x3 semanal"  ·  "heladera 6 cuotas de 85.000 desde 15/01, pagué 2"
+    function parseSmartLine(rawLine, now = new Date()) {
+      let orig = String(rawLine || '').normalize('NFC').replace(/^\uFEFF/, '').trim()
+        .replace(/^(?:[•\u2022*]\s*|\d{1,2}[.)]\s+)/, '');
+      if (orig.length < 3) return null;
+      let w = orig.toLowerCase();
+      if (w.length !== orig.length) w = orig;
+      w = foldAccents(w);
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startsFirst = /\b(desde|empiez\w*|empez\w*|arranc\w*|comenz\w*|inici\w*|primera\s+cuota)\b/.test(w);
+
+      // Quita el pedazo reconocido del texto (en w y en orig) y lo devuelve
+      const take = (re, validate) => {
+        const g = new RegExp(re.source, 'g');
+        let m;
+        while ((m = g.exec(w)) !== null) {
+          if (m[0].length === 0) { g.lastIndex++; continue; }
+          if (validate && !validate(m)) continue;
+          const blank = ' '.repeat(m[0].length);
+          w = w.slice(0, m.index) + blank + w.slice(m.index + m[0].length);
+          orig = orig.slice(0, m.index) + blank + orig.slice(m.index + m[0].length);
+          return m;
+        }
+        return null;
+      };
+
+      // 1) Cuántas ya pagó
+      let paid = 0;
+      let paidAll = false;
+      let m = take(new RegExp(String.raw`\b(\d+|${NUM_WORDS_RE})\s*cuotas?\s*(?:ya\s*)?(?:pagas?|pagadas?|abonadas?|canceladas?)\b`))
+        || take(new RegExp(String.raw`\b(?:ya\s+)?(?:pague|abone|pagamos|abonamos|llevo|llevamos)(?:\s+pagas?)?\s*(?:solo\s+|solamente\s+)?(\d+|${NUM_WORDS_RE})\b(?:\s*cuotas?)?`))
+        || take(/\b(?:pagadas?|pagas?|abonadas?)\s*[:=]?\s*(\d+)\b/)
+        || take(/\b(\d+)\s*(?:pagas|pagadas|abonadas)\b/);
+      if (m) paid = numFromWord(m[1]);
+      else if (take(/\b(?:ya\s+)?(?:pague|abone)\s+(?:todo|todas|todas\s+las\s+cuotas|la\s+totalidad)\b/)) paidAll = true;
+      else if (take(/\b(?:pague|abone)\s+(?:solo\s+)?(?:la\s+)?primera\b/)) paid = 1;
+      const hasPaid = paid > 0 || paidAll;
+
+      // 2) Fechas
+      let anchor = null;
+      let weekdayFound = false;
+      const kindFor = () => (hasPaid && !startsFirst ? 'next' : 'first');
+      const preferPast = startsFirst && hasPaid;
+      const okDM = v => +v[1] >= 1 && +v[1] <= 31 && +v[2] >= 1 && +v[2] <= 12;
+
+      m = take(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/, okDM);
+      if (m) {
+        let y = +m[3];
+        if (y < 100) y += 2000;
+        anchor = { kind: kindFor(), date: new Date(y, +m[2] - 1, +m[1]) };
+      }
+      if (!anchor) {
+        m = take(new RegExp(String.raw`\b(\d{1,2})\s*(?:de\s+)?(${MONTH_NAMES_RE})\b(?:\s*(?:de\s*)?(\d{4}))?`), v => +v[1] >= 1 && +v[1] <= 31);
+        if (m) anchor = { kind: kindFor(), date: dateFromDM(+m[1], monthIdxFromName(m[2]), m[3] ? +m[3] : null, preferPast, today) };
+      }
+      if (!anchor) {
+        m = take(/\b(\d{1,2})[\/\-.](\d{1,2})\b(?!\s*(?:mil\b|millon|k\b|m\b|[\/\-.]\d))/, okDM);
+        if (m) anchor = { kind: kindFor(), date: dateFromDM(+m[1], +m[2] - 1, null, preferPast, today) };
+      }
+      if (!anchor) {
+        m = take(/\b(?:dia|vence(?:n)?|vencimiento|todos\s+los)\s+(?:el\s+|los\s+)?(\d{1,2})\b/, v => +v[1] >= 1 && +v[1] <= 31)
+          || take(/\b(\d{1,2})\s+de\s+cada\s+mes\b/, v => +v[1] >= 1 && +v[1] <= 31);
+        if (m) anchor = { kind: 'next', date: nextOccurrence(+m[1], today) };
+      }
+      if (!anchor && take(/\bhoy\b/)) anchor = { kind: 'next', date: today };
+      if (!anchor && take(/\bma[nñ]ana\b/)) anchor = { kind: 'next', date: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1) };
+      m = take(/\b(?:los\s+|cada\s+|el\s+)?(lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)\b/);
+      if (m) {
+        weekdayFound = true;
+        const key = m[1] in WEEKDAYS_ES ? m[1] : m[1].replace(/s$/, '');
+        if (!anchor) anchor = { kind: 'next', date: nextWeekday(WEEKDAYS_ES[key], today) };
+      }
+
+      // 3) Monto "por cuota" / por mes
+      let count = null;
+      let amount = null;
+      let mode = 'auto';
+      let freq = null;
+      const freqFromWord = (wd) => {
+        if (/seman/.test(wd)) freq = 'weekly';
+        else if (/mes|mensual/.test(wd)) freq = 'monthly';
+      };
+      m = take(new RegExp(String.raw`\$?\s*(\d[\d.,]*)(?:\s+(mil|millon(?:es)?)\b|(k|m)\b)?\s*(por\s*cuota|p\/cuota|c\/u|cada\s*(?:una|cuota)|la\s*cuota|x\s*cuota|por\s*mes|al\s*mes|x\s*mes|mensuales?\b|por\s*semana|semanales?\b)`),
+        v => parseMoneyToken(v[1], v[2] || v[3]) >= 100);
+      if (m) {
+        amount = parseMoneyToken(m[1], m[2] || m[3]);
+        mode = 'per';
+        freqFromWord(m[4]);
+      }
+
+      // 4) Frecuencia
+      if (!freq) {
+        if (take(/\b(?:quincenal(?:es)?|cada\s+(?:14|15|quince)\s+dias|cada\s+(?:2|dos)\s+semanas)\b/)) freq = 'biweekly';
+        else if (take(/\b(?:semanal(?:es)?|por\s+semana|cada\s+semana|cada\s+7\s+dias|todas\s+las\s+semanas)\b/)) freq = 'weekly';
+        else if (take(/\b(?:mensual(?:es)?|por\s+mes|cada\s+mes|al\s+mes|todos\s+los\s+meses|mes\s+a\s+mes)\b/)) freq = 'monthly';
+      }
+      const freqExplicit = !!freq;
+      if (!freq) freq = weekdayFound ? 'weekly' : 'monthly';
+
+      // 5) "N cuotas de $X"
+      if (!amount) {
+        m = take(new RegExp(String.raw`\b(\d+|${NUM_WORDS_RE})\s*cuotas?\s*(?:de|x|por|a)\s*\$?\s*(\d[\d.,]*)(?:\s+(mil|millon(?:es)?)\b|(k|m)\b)?`),
+          v => parseMoneyToken(v[2], v[3] || v[4]) >= 100);
+        if (m) {
+          count = numFromWord(m[1]);
+          amount = parseMoneyToken(m[2], m[3] || m[4]);
+          mode = 'per';
+        }
+      }
+      if (!amount) {
+        m = take(new RegExp(String.raw`\bcuotas?\s*(?:de|x|por)\s*\$?\s*(\d[\d.,]*)(?:\s+(mil|millon(?:es)?)\b|(k|m)\b)?`),
+          v => parseMoneyToken(v[1], v[2] || v[3]) >= 100);
+        if (m) {
+          amount = parseMoneyToken(m[1], m[2] || m[3]);
+          mode = 'per';
+        }
+      }
+
+      // 6) Palabras que indican "monto total"
+      if (take(/\b(?:en\s+total|total|precio(?:\s+total)?|sale|salio|costo|costaron|vale|valor)\b/) && mode === 'auto') mode = 'total';
+
+      // 7) Cantidad de cuotas
+      if (!count) {
+        m = take(new RegExp(String.raw`\b(?:en\s+|de\s+)?(\d+|${NUM_WORDS_RE})\s*(?:cuotas?|pagos?|meses|veces)\b`),
+          v => { const n = numFromWord(v[1]); return n >= 1 && n <= 120; });
+        if (m) count = numFromWord(m[1]);
+      }
+      if (!count) {
+        m = take(/\bx\s*(\d{1,3})\b/, v => +v[1] >= 2 && +v[1] <= 120) || take(/\b(\d{1,3})\s*x\b/, v => +v[1] >= 2 && +v[1] <= 120);
+        if (m) count = +m[1];
+      }
+      if (!count && take(/\b(?:cuota\s+unica|pago\s+unico|de\s+contado|un\s+solo\s+pago)\b/)) count = 1;
+
+      // 8) Monto restante
+      if (!amount) {
+        m = take(/\$\s*(\d[\d.,]*)(?:\s+(mil|millon(?:es)?)\b|(k|m)\b)?/);
+        if (m) amount = parseMoneyToken(m[1], m[2] || m[3]);
+      }
+      if (!amount) {
+        const g = /\b(\d[\d.,]*)(?:\s+(mil|millon(?:es)?)\b|(k|m)\b)?/g;
+        let best = null;
+        let mm;
+        while ((mm = g.exec(w)) !== null) {
+          const val = parseMoneyToken(mm[1], mm[2] || mm[3]);
+          const hasSfx = !!(mm[2] || mm[3]);
+          if (!(val > 0) || (!hasSfx && val < 100)) continue;
+          if (!best || (hasSfx && !best.hasSfx) || (hasSfx === best.hasSfx && val > best.val)) {
+            best = { val, hasSfx, idx: mm.index, len: mm[0].length };
+          }
+        }
+        if (best) {
+          amount = best.val;
+          const blank = ' '.repeat(best.len);
+          w = w.slice(0, best.idx) + blank + w.slice(best.idx + best.len);
+          orig = orig.slice(0, best.idx) + blank + orig.slice(best.idx + best.len);
+        }
+      }
+      if (!(amount > 0)) return null;
+
+      if (!count) count = 1;
+      count = Math.min(120, Math.max(1, Math.round(count)));
+      if (paidAll) paid = count;
+      paid = Math.max(0, Math.min(count, Math.round(paid)));
+      if (!anchor) anchor = { kind: 'next', date: today };
+
+      // 9) Lo que sobra es el nombre
+      let name = orig
+        .replace(/\$\s*\d[\d.,]*/g, ' ')
+        .replace(/\b\d{1,3}(?:[.,]\d{3})+\b/g, ' ')
+        .replace(/\b\d{4,}\b/g, ' ')
+        .replace(/[,;:()\[\]"“”]+/g, ' ')
+        .replace(/\s[-–—]+\s/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      let words = name.split(' ').filter(x => /[\p{L}\d]/u.test(x));
+      const isStop = x => NAME_STOPWORDS.has(foldAccents(x.toLowerCase()).replace(/\.+$/, ''));
+      while (words.length && isStop(words[0])) words.shift();
+      while (words.length && isStop(words[words.length - 1])) words.pop();
+      name = words.join(' ').replace(/[-–—.]+$/, '').trim();
+      name = name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Compra';
+
+      return {
+        kind: 'smart',
+        name,
+        count,
+        paid,
+        freq,
+        freqExplicit,
+        amount,
+        mode: mode === 'auto' ? 'total' : mode,
+        modeLocked: mode !== 'auto' || count === 1,
+        anchor,
+        raw: String(rawLine).trim(),
+      };
+    }
+
+    function shiftPeriod(base, k, freq) {
+      if (freq === 'monthly') return addMonthsSafe(base, k);
+      const step = freq === 'biweekly' ? 14 : 7;
+      return new Date(base.getFullYear(), base.getMonth(), base.getDate() + k * step);
+    }
+
+    function draftMaxPaid(d) {
+      return d.kind === 'smart' ? d.count : d.items.length;
+    }
+
+    // Convierte un "borrador" en las cuotas reales (con la cantidad de pagas elegida)
+    function materializeDraft(d, now = new Date()) {
+      const nowMs = Date.now();
+      const todayISO = toISO(now);
+      if (d.kind === 'fixed') {
+        const items = d.items.map(x => ({ ...x }));
+        if (d.paidTouched) {
+          items.sort((a, b) => a.date.localeCompare(b.date));
+          items.forEach((x, i) => {
+            const p = i < d.paid;
+            x.paid = p;
+            x.paidAt = p ? (x.paidAt || (x.date < todayISO ? x.date : todayISO)) : '';
+          });
+        }
+        return items;
+      }
+      const count = d.count;
+      const total = d.mode === 'per' ? d.amount * count : d.amount;
+      const per = d.mode === 'per' ? d.amount : Math.floor((d.amount / count) * 100) / 100;
+      const last = d.mode === 'per' ? d.amount : Math.round((total - per * (count - 1)) * 100) / 100;
+      const anchorIdx = d.anchor.kind === 'next' ? d.paid : 0;
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const iso = toISO(shiftPeriod(d.anchor.date, i - anchorIdx, d.freq));
+        const isPaid = i < d.paid;
+        out.push(normalizeItem({
+          id: uid(),
+          date: iso,
+          amount: i === count - 1 ? last : per,
+          name: d.name,
+          account: d.name,
+          num: i + 1,
+          total: count,
+          paid: isPaid,
+          paidAt: isPaid ? (iso < todayISO ? iso : todayISO) : '',
+          updatedAt: nowMs,
+        }));
+      }
+      return out;
+    }
+
+    function groupItemsIntoDrafts(items) {
+      const map = new Map();
+      for (const it of items) {
+        const k = it.account || it.name;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(it);
+      }
+      return [...map.entries()].map(([k, arr]) => {
+        arr.sort((a, b) => a.date.localeCompare(b.date));
+        return { id: 'd-' + uid(), kind: 'fixed', name: k, items: arr, paid: arr.filter(x => x.paid).length, paidTouched: false };
+      });
+    }
+
+    // Texto libre (una compra por línea) → borradores
+    function buildDraftsFromText(text) {
+      const structured = [];
+      const smart = [];
+      const skipped = [];
+      const lines = String(text || '').split(/\r?\n|;/).map(l => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        if (/^total a pagar|^cuotas y pr/i.test(line)) continue;
+        if (/cuota\s*\d+\s*de\s*\d+|\[pagad[ao]\]/i.test(line)) {
+          const it = parseLineToItem(line, false);
+          if (it) { structured.push(it); continue; }
+        }
+        const d = parseSmartLine(line);
+        if (d) smart.push({ id: 'd-' + uid(), ...d });
+        else skipped.push(line);
+      }
+      return { drafts: groupItemsIntoDrafts(assignSmartAccounts(structured)).concat(smart), skipped };
+    }
+
+    function notifySkippedLines(skipped) {
+      if (!skipped || !skipped.length) return;
+      const first = skipped[0].length > 38 ? skipped[0].slice(0, 38) + '…' : skipped[0];
+      showToast(`No pude interpretar ${skipped.length === 1 ? 'una línea' : skipped.length + ' líneas'}: «${first}». Probá con nombre + monto (ej: zapas 250000 6 cuotas).`, { tone: 'ochre', duration: 5200 });
+    }
+
+    // ---------- Vista previa de importación (cuántas pagaste por plan) ----------
+    function getImportDraft(id) {
+      return state.importDrafts.find(x => x.id === id);
+    }
+
+    function draftCardHTML(d) {
+      const id = escapeHtml(d.id);
+      const smart = d.kind === 'smart';
+      const max = draftMaxPaid(d);
+      return `
+        <div class="draft-card">
+          <div class="draft-name">${escapeHtml(d.name)}</div>
+          <div class="draft-sum text-xs text-muted" id="draft-sum-${id}"></div>
+          <div class="draft-controls">
+            <div class="draft-field">
+              <span class="field-label">¿Cuántas ya pagaste?</span>
+              <span class="stepper">
+                <button type="button" class="btn btn-secondary btn-icon-sm" data-draft-step="${id}" data-step="-1" aria-label="Una menos">−</button>
+                <input type="number" inputmode="numeric" min="0" max="${max}" value="${d.paid}" class="input-matte tabular" data-draft-paid="${id}" aria-label="Cuotas pagadas de ${escapeHtml(d.name)}" />
+                <button type="button" class="btn btn-secondary btn-icon-sm" data-draft-step="${id}" data-step="1" aria-label="Una más">+</button>
+                <span class="text-xs text-muted nowrap">de ${max}</span>
+              </span>
+            </div>
+            ${smart ? `
+              <div class="draft-field">
+                <span class="field-label">Próxima cuota vence</span>
+                <input type="date" class="input-matte" data-draft-date="${id}" />
+              </div>` : ''}
+            ${smart && !d.modeLocked ? `
+              <div class="draft-field">
+                <span class="field-label">El monto escrito es…</span>
+                <select class="input-matte" data-draft-mode="${id}">
+                  <option value="total" ${d.mode === 'total' ? 'selected' : ''}>Total de la compra</option>
+                  <option value="per" ${d.mode === 'per' ? 'selected' : ''}>Valor de cada cuota</option>
+                </select>
+              </div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function refreshImportPreview() {
+      const fmt = v => formatARS(v, false, true);
+      const all = [];
+      for (const d of state.importDrafts) {
+        const items = materializeDraft(d);
+        all.push(...items);
+        const sumEl = document.getElementById('draft-sum-' + d.id);
+        if (sumEl && items.length) {
+          const sum = items.reduce((s, x) => s + x.amount, 0);
+          sumEl.textContent = d.kind === 'smart'
+            ? `${d.count} ${d.count === 1 ? 'cuota' : 'cuotas'} de ${fmt(items[0].amount)}${d.count > 1 ? ' · ' + FREQ_LABEL[d.freq] : ''} · total ${fmt(sum)}`
+            : `${items.length} ${items.length === 1 ? 'cuota' : 'cuotas'} · total ${fmt(sum)}`;
+        }
+        if (d.kind === 'smart') {
+          const inp = document.querySelector(`[data-draft-date="${d.id}"]`);
+          if (inp) {
+            inp.disabled = d.paid >= d.count;
+            if (document.activeElement !== inp) inp.value = items[d.paid] ? items[d.paid].date : '';
+          }
+        }
+      }
+      state.importPreview = all;
+
+      const pend = all.filter(x => !x.paid).length;
+      document.getElementById('import-preview-stats').textContent =
+        `${all.length} cuotas · ${state.importDrafts.length} ${state.importDrafts.length === 1 ? 'compra' : 'compras'} · ${all.length - pend} pagadas · ${pend} pendientes`;
+
+      const sorted = [...all].sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('import-preview-body').innerHTML = sorted.map(it => `
+        <tr>
+          <td class="tabular text-muted nowrap">${formatDateCompact(it.date)}</td>
+          <td>${escapeHtml(it.name)} <span class="text-muted">(${it.num}/${it.total})</span></td>
+          <td class="text-right tabular font-medium nowrap">${fmt(it.amount)}</td>
+          <td class="text-center">${it.paid ? '<span class="text-sage-dark font-medium">Pagada</span>' : '<span style="color:var(--ochre); font-weight:500;">Pendiente</span>'}</td>
+        </tr>
+      `).join('');
+      document.getElementById('btn-confirm-import').disabled = all.length === 0;
+    }
+
+    function showImportDrafts(drafts) {
+      state.importDrafts = drafts;
+      const wrap = document.getElementById('import-preview-wrap');
+      const btn = document.getElementById('btn-confirm-import');
+      if (!drafts.length) {
+        state.importPreview = [];
+        wrap.classList.add('hidden');
+        btn.disabled = true;
+        showToast('No se detectaron cuotas válidas', { tone: 'clay' });
+        return;
+      }
+      document.getElementById('import-drafts').innerHTML = drafts.map(draftCardHTML).join('');
+      wrap.classList.remove('hidden');
+      refreshImportPreview();
+    }
+
+    function showImportPreview(items) {
+      showImportDrafts(groupItemsIntoDrafts(items));
+    }
+
+    function onDraftInput(e) {
+      const t = e.target;
+      if (t.dataset.draftPaid) {
+        const d = getImportDraft(t.dataset.draftPaid);
+        const v = parseInt(t.value, 10);
+        if (!d || Number.isNaN(v)) return;
+        d.paid = Math.max(0, Math.min(draftMaxPaid(d), v));
+        d.paidTouched = true;
+        refreshImportPreview();
+      } else if (t.dataset.draftDate) {
+        const d = getImportDraft(t.dataset.draftDate);
+        if (!d || d.kind !== 'smart' || !t.value) return;
+        d.anchor = { kind: 'next', date: parseLocalDate(t.value) };
+        refreshImportPreview();
+      }
+    }
+
+    function onDraftChange(e) {
+      const t = e.target;
+      if (t.dataset.draftPaid) {
+        const d = getImportDraft(t.dataset.draftPaid);
+        if (d) t.value = d.paid;
+      } else if (t.dataset.draftMode) {
+        const d = getImportDraft(t.dataset.draftMode);
+        if (!d) return;
+        d.mode = t.value === 'per' ? 'per' : 'total';
+        refreshImportPreview();
+      }
+    }
+
+    function onDraftClick(e) {
+      const b = e.target.closest('[data-draft-step]');
+      if (!b) return;
+      const d = getImportDraft(b.dataset.draftStep);
+      if (!d) return;
+      d.paid = Math.max(0, Math.min(draftMaxPaid(d), d.paid + Number(b.dataset.step)));
+      d.paidTouched = true;
+      const input = document.querySelector(`[data-draft-paid="${d.id}"]`);
+      if (input) input.value = d.paid;
+      refreshImportPreview();
+    }
+
+    // ---------- Imágenes: IA de Gemini (opcional) u OCR gratis en el dispositivo ----------
+    const GEMINI_MODEL = 'gemini-2.5-flash';
+    let tesseractPromise = null;
+
+    function getGeminiKey() {
+      try { return (localStorage.getItem(APP_CONFIG.GEMINI_KEY_KEY) || '').trim(); } catch (e) { return ''; }
+    }
+
+    function saveGeminiKey(key) {
+      try {
+        if (key) localStorage.setItem(APP_CONFIG.GEMINI_KEY_KEY, key);
+        else localStorage.removeItem(APP_CONFIG.GEMINI_KEY_KEY);
+      } catch (e) {}
+    }
+
+    function updateAIModePill() {
+      const pill = document.getElementById('ai-mode-pill');
+      if (!pill) return;
+      const on = !!getGeminiKey();
+      pill.className = 'security-pill ' + (on ? 'on' : 'off');
+      pill.textContent = on ? 'IA Gemini activa' : 'Modo gratis (OCR)';
+    }
+
+    function setImportAIStatus(text, { busy = false, tone = '' } = {}) {
+      const box = document.getElementById('import-ai-status');
+      if (!text) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      document.getElementById('import-ai-status-text').textContent = text;
+      document.getElementById('import-ai-dot').className = 'sync-dot lg ' + (busy ? 'syncing' : tone);
+    }
+
+    async function prepareImage(file, maxSide = 1800) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error('No se pudo abrir la imagen (probá con JPG o PNG)'));
+          im.src = url;
+        });
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const cw = Math.max(1, Math.round(img.naturalWidth * scale));
+        const ch = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, cw, ch);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.88));
+        return { blob, base64: dataUrl.split(',')[1], mime: 'image/jpeg' };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function buildGeminiPrompt() {
+      return `You read screenshots or photos of installment payments ("cuotas") from Argentina: GOcuotas, Mercado Pago, Naranja X, bank or credit-card statements, store receipts, handwritten or typed notes. Extract EVERY purchase/loan plan that is visible.
+Return ONLY valid JSON with this exact shape:
+{"plans":[{"name":string,"installment_amount":number|null,"total_amount":number|null,"installments_total":number|null,"installments_paid":number|null,"next_due_date":"YYYY-MM-DD"|null,"first_due_date":"YYYY-MM-DD"|null,"frequency":"monthly"|"weekly"|"biweekly"|null,"installments":[{"number":number|null,"date":"YYYY-MM-DD"|null,"amount":number|null,"paid":boolean|null}]|null}]}
+Rules: amounts are Argentine pesos written as plain numbers (no currency symbols; "1.234,56" becomes 1234.56). Today is ${toISO(new Date())}; infer missing years so upcoming due dates are in the future. Fill "installments" ONLY if individual cuotas with their own dates are listed; otherwise use null. Never invent values: use null when something is not visible.`;
+    }
+
+    async function extractWithGemini(img) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getGeminiKey() },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: buildGeminiPrompt() }, { inline_data: { mime_type: img.mime, data: img.base64 } }] }],
+          generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+        }),
+      });
+      if (!res.ok) {
+        let msg = 'HTTP ' + res.status;
+        try {
+          const j = await res.json();
+          if (j && j.error && j.error.message) msg = j.error.message;
+        } catch (e) {}
+        if (res.status === 400 || res.status === 403) msg = 'clave de Gemini inválida o sin permiso';
+        if (res.status === 429) msg = 'límite de uso de Gemini alcanzado, probá en un rato';
+        throw new Error(msg);
+      }
+      const j = await res.json();
+      const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+      const txt = parts.map(p => p.text || '').join('').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+      return JSON.parse(txt);
+    }
+
+    function geminiPlansToDrafts(data, now = new Date()) {
+      const plans = Array.isArray(data && data.plans) ? data.plans : [];
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const drafts = [];
+      for (const p of plans) {
+        if (!p) continue;
+        const name = String(p.name || 'Compra').trim() || 'Compra';
+        const list = (Array.isArray(p.installments) ? p.installments : [])
+          .filter(x => x && isValidISODate(normalizeDateISO(x.date)) && Number(x.amount) > 0);
+        if (list.length) {
+          const total = Math.max(list.length, Math.round(Number(p.installments_total)) || 0);
+          const items = list.map((x, i) => normalizeItem({
+            id: uid(), date: normalizeDateISO(x.date), amount: Number(x.amount), name, account: name,
+            num: Number(x.number) || i + 1, total, paid: x.paid === true, updatedAt: Date.now(),
+          }));
+          drafts.push(...groupItemsIntoDrafts(items).map(d => ({ ...d, name })));
+          continue;
+        }
+        const count = Math.min(120, Math.max(1, Math.round(Number(p.installments_total)) || 1));
+        const per = Number(p.installment_amount) || 0;
+        const tot = Number(p.total_amount) || 0;
+        if (!(per > 0) && !(tot > 0)) continue;
+        const nextISO = normalizeDateISO(p.next_due_date);
+        const firstISO = normalizeDateISO(p.first_due_date);
+        let anchor = { kind: 'next', date: today };
+        if (isValidISODate(nextISO)) anchor = { kind: 'next', date: parseLocalDate(nextISO) };
+        else if (isValidISODate(firstISO)) anchor = { kind: 'first', date: parseLocalDate(firstISO) };
+        drafts.push({
+          id: 'd-' + uid(), kind: 'smart', name, count,
+          paid: Math.min(count, Math.max(0, Math.round(Number(p.installments_paid)) || 0)),
+          freq: ['monthly', 'weekly', 'biweekly'].includes(p.frequency) ? p.frequency : 'monthly',
+          amount: per > 0 ? per : tot, mode: per > 0 ? 'per' : 'total', modeLocked: true, anchor,
+        });
+      }
+      return drafts;
+    }
+
+    function ensureTesseract() {
+      if (typeof Tesseract !== 'undefined') return Promise.resolve();
+      if (tesseractPromise) return tesseractPromise;
+      tesseractPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = APP_CONFIG.TESSERACT_CDN;
+        s.onload = () => resolve();
+        s.onerror = () => { tesseractPromise = null; reject(new Error('No se pudo cargar el lector de texto (necesitás internet)')); };
+        document.head.appendChild(s);
+      });
+      return tesseractPromise;
+    }
+
+    async function ocrImage(blob) {
+      await ensureTesseract();
+      const result = await Tesseract.recognize(blob, 'spa', {
+        logger: m => {
+          if (m && typeof m.progress === 'number') {
+            setImportAIStatus(`Leyendo el texto de la imagen… ${Math.round(m.progress * 100)}%`, { busy: true });
+          }
+        },
+      });
+      return (result.data && result.data.text) || '';
+    }
+
+    async function handleImportImage(file) {
+      if (!file) return;
+      try {
+        setImportAIStatus('Preparando la imagen…', { busy: true });
+        const img = await prepareImage(file);
+        if (getGeminiKey()) {
+          try {
+            setImportAIStatus('La IA está leyendo tu captura…', { busy: true });
+            const drafts = geminiPlansToDrafts(await extractWithGemini(img));
+            if (drafts.length) {
+              setImportAIStatus(`La IA detectó ${drafts.length} ${drafts.length === 1 ? 'compra' : 'compras'}. Revisá y confirmá abajo.`, { tone: 'ok' });
+              showImportDrafts(drafts);
+              return;
+            }
+            setImportAIStatus('La IA no encontró cuotas, pruebo leyendo el texto…', { busy: true });
+          } catch (err) {
+            setImportAIStatus(`La IA no pudo (${err.message || 'error'}). Pruebo leyendo el texto…`, { busy: true });
+          }
+        }
+        const text = (await ocrImage(img.blob)).trim();
+        document.getElementById('import-paste-text').value = text;
+        const built = buildDraftsFromText(text);
+        if (built.drafts.length) {
+          setImportAIStatus(`Texto leído: detecté ${built.drafts.length} ${built.drafts.length === 1 ? 'compra' : 'compras'}. Revisá y confirmá abajo.`, { tone: 'ok' });
+          notifySkippedLines(built.skipped);
+          showImportDrafts(built.drafts);
+        } else {
+          document.getElementById('import-preview-wrap').classList.add('hidden');
+          state.importPreview = [];
+          document.getElementById('btn-confirm-import').disabled = true;
+          setImportAIStatus('No pude detectar cuotas en la imagen. El texto leído quedó abajo: corregilo y tocá «Analizar texto».', { tone: 'error' });
+        }
+      } catch (err) {
+        setImportAIStatus('No se pudo leer la imagen: ' + (err.message || 'error desconocido'), { tone: 'error' });
+      }
+    }
+
+    // ---------- Ojo: ocultar / mostrar todos los montos ----------
+    function applyPrivacy(hidden, rerender = true) {
+      state.hideAmounts = !!hidden;
+      try { localStorage.setItem(APP_CONFIG.PRIVACY_KEY, hidden ? '1' : '0'); } catch (e) {}
+      const iconEl = document.getElementById('privacy-icon');
+      if (iconEl) iconEl.innerHTML = icon(hidden ? 'eye-off' : 'eye', 16);
+      const btn = document.getElementById('btn-privacy-toggle');
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(!!hidden));
+        btn.title = hidden ? 'Mostrar montos' : 'Ocultar montos';
+      }
+      if (rerender) refreshUI('all');
+    }
+
+    function initSmartImport() {
+      const drafts = document.getElementById('import-drafts');
+      drafts.addEventListener('input', onDraftInput);
+      drafts.addEventListener('change', onDraftChange);
+      drafts.addEventListener('click', onDraftClick);
+
+      document.getElementById('import-image-input').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        e.target.value = '';
+        handleImportImage(f);
+      });
+      const keyInput = document.getElementById('gemini-key-input');
+      keyInput.value = getGeminiKey();
+      keyInput.addEventListener('input', () => { saveGeminiKey(keyInput.value.trim()); updateAIModePill(); });
+      updateAIModePill();
+
+      document.addEventListener('paste', (e) => {
+        if (document.getElementById('modal-import').classList.contains('hidden')) return;
+        const files = Array.from((e.clipboardData && e.clipboardData.files) || []);
+        const img = files.find(f => f.type && f.type.startsWith('image/'));
+        if (img) { e.preventDefault(); handleImportImage(img); }
+      });
+
+      document.getElementById('btn-privacy-toggle').addEventListener('click', () => applyPrivacy(!state.hideAmounts, true));
+    }
+
+    // =========================================================================
     // EVENTOS E INICIALIZACIÓN
     // =========================================================================
     document.addEventListener('DOMContentLoaded', () => {
       hydrateStaticIcons();
       applyTheme(isDarkTheme() ? 'dark' : 'light');
+      applyPrivacy(state.hideAmounts, false);
       loadState();
       refreshUI('all');
       countdownInterval = setInterval(updateCountdown, 1000);
       document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
+      initSmartImport();
 
       // Re-renderizar gráfico y Firebase cuando terminen de cargar scripts defer
       window.addEventListener('load', () => {
@@ -4799,8 +5571,8 @@ function out(obj) {
           if (!items.length) return;
           const sum = items.reduce((s, x) => s + x.amount, 0);
           const text = [
-            `Lunes ${formatDateCompact(mon)} — Total: ${formatARS(sum, true)}`,
-            ...items.map(x => `• ${x.name} (${x.num}/${x.total}): ${formatARS(x.amount, true)}`),
+            `Lunes ${formatDateCompact(mon)} — Total: ${formatARS(sum, true, true)}`,
+            ...items.map(x => `• ${x.name} (${x.num}/${x.total}): ${formatARS(x.amount, true, true)}`),
           ].join('\n');
           copyText(text).then(() => showToast('Resumen del lunes copiado'));
           return;
@@ -4861,6 +5633,9 @@ function out(obj) {
         document.getElementById('import-file-input').value = '';
         document.getElementById('import-paste-text').value = '';
         document.getElementById('btn-confirm-import').disabled = true;
+        state.importDrafts = [];
+        document.getElementById('import-drafts').innerHTML = '';
+        setImportAIStatus('');
         openModal('modal-import');
       });
       document.querySelectorAll('[data-close-modal]').forEach(btn => {
@@ -4996,7 +5771,7 @@ function out(obj) {
           document.getElementById('form-paid-date').value = toISO(new Date());
         }
       });
-      ['form-amount', 'form-num', 'form-total', 'form-date', 'form-freq'].forEach(id => {
+      ['form-amount', 'form-num', 'form-total', 'form-date', 'form-freq', 'form-paid-count'].forEach(id => {
         document.getElementById(id).addEventListener('input', updatePlanPreview);
       });
 
@@ -5056,6 +5831,7 @@ function out(obj) {
           const freq = document.getElementById('form-freq').value;
           const count = Math.max(1, total);
           const finalTotal = num + count - 1;
+          const paidCount = Math.max(0, Math.min(count, Math.floor(Number(document.getElementById('form-paid-count').value) || 0)));
           const baseDate = parseLocalDate(dateStr);
           for (let i = 0; i < count; i++) {
             const d = freq === 'monthly'
@@ -5069,12 +5845,13 @@ function out(obj) {
               account,
               num: num + i,
               total: finalTotal,
-              paid: false,
+              paid: i < paidCount,
+              paidAt: i < paidCount ? paidDateISO(toISO(d)) : '',
               notes,
               updatedAt: now,
             }));
           }
-          showToast(`Plan de ${count} cuotas generado`);
+          showToast(paidCount ? `Plan de ${count} cuotas generado (${paidCount} ya pagadas)` : `Plan de ${count} cuotas generado`);
         }
 
         saveState();
@@ -5152,8 +5929,9 @@ function out(obj) {
       });
 
       document.getElementById('btn-parse-paste').addEventListener('click', () => {
-        const lines = document.getElementById('import-paste-text').value.split(/\r?\n/);
-        showImportPreview(assignSmartAccounts(lines.map(l => parseLineToItem(l, false)).filter(Boolean)));
+        const built = buildDraftsFromText(document.getElementById('import-paste-text').value);
+        notifySkippedLines(built.skipped);
+        showImportDrafts(built.drafts);
       });
 
       document.getElementById('btn-confirm-import').addEventListener('click', () => {
