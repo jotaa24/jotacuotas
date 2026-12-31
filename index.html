@@ -1488,6 +1488,60 @@
       .brand > div:last-child { display: none; }
     }
 
+    /* Merge groups bar & selection state */
+    .merge-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.8rem 1rem;
+      background: var(--sage-soft);
+      border: 1px solid var(--sage-border);
+      border-radius: var(--radius-lg);
+      position: sticky;
+      top: 4.5rem;
+      z-index: 20;
+    }
+    .acc-card.selectable { cursor: pointer; }
+    .acc-card.selected {
+      border-color: var(--sage);
+      box-shadow: 0 0 0 2px rgba(94, 117, 101, 0.22);
+    }
+    .acc-select-check {
+      width: 1.4rem;
+      height: 1.4rem;
+      border-radius: 0.45rem;
+      border: 2px solid var(--taupe-strong);
+      background: var(--ivory);
+      color: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-right: 0.35rem;
+      transition: all 0.15s ease;
+    }
+    .acc-card.selected .acc-select-check {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: var(--ivory);
+    }
+    .merge-chip-pick {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      background: var(--stone);
+      color: var(--charcoal);
+      border: 1px solid var(--taupe);
+      transition: all 0.15s ease;
+    }
+    .merge-chip-pick:hover { border-color: var(--sage); background: var(--sage-soft); }
+
     /* Utility text/layout helpers */
     .flex { display: flex; }
     .items-center { align-items: center; }
@@ -1793,9 +1847,22 @@
           <p class="page-sub">Agrupación automática con acciones masivas por plan</p>
         </div>
         <div class="flex items-center gap-2 wrap">
+          <button type="button" id="btn-toggle-merge-mode" class="btn btn-secondary btn-sm">
+            <span data-icon="layers" data-size="14"></span><span>Juntar grupos</span>
+          </button>
           <button type="button" id="btn-toggle-completed-accounts" class="btn btn-secondary btn-sm">
             Ocultar completadas
           </button>
+        </div>
+      </div>
+      <div id="accounts-merge-bar" class="merge-bar hidden">
+        <div class="flex items-center gap-2 wrap">
+          <span class="pill pill-sage-solid tabular" id="merge-selected-count">0</span>
+          <span id="merge-selected-summary" class="text-sm font-medium">Elegí 2 o más grupos para juntarlos</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-cancel-merge" class="btn btn-secondary btn-xs">Cancelar</button>
+          <button type="button" id="btn-open-merge-modal" disabled class="btn btn-primary btn-xs">Juntar en un grupo</button>
         </div>
       </div>
       <div id="accounts-detail-list" class="stack-4"></div>
@@ -2111,6 +2178,40 @@
         <div class="flex items-center justify-end gap-2" style="padding-top:0.5rem;">
           <button type="button" data-close-modal="modal-account" class="btn btn-secondary btn-sm">Cancelar</button>
           <button type="submit" class="btn btn-primary btn-sm">Aplicar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: JUNTAR GRUPOS ==================== -->
+  <div id="modal-merge-groups" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-merge-title">
+    <div class="card modal-panel modal-sm">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-merge-title" class="modal-title">Juntar en un grupo</h3>
+          <p id="modal-merge-sub" class="modal-sub"></p>
+        </div>
+        <button type="button" data-close-modal="modal-merge-groups" class="btn btn-ghost btn-icon-sm" aria-label="Cerrar modal">
+          <span data-icon="x" data-size="20"></span>
+        </button>
+      </div>
+      <form id="form-merge-groups" class="modal-body stack-3">
+        <div>
+          <span class="field-label">Grupos seleccionados (tocá uno para usar su nombre):</span>
+          <div id="merge-source-chips" class="chips-row"></div>
+        </div>
+        <div>
+          <label for="merge-target-name" class="field-label">Nombre del grupo unificado</label>
+          <input id="merge-target-name" type="text" required placeholder="Ej: GOcuotas, Tarjeta, Compras" list="accounts-datalist" class="input-matte" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-muted" style="cursor:pointer;">
+          <input id="merge-rename-items" type="checkbox" style="accent-color:var(--sage);" />
+          <span>También cambiar el nombre individual de cada cuota</span>
+        </label>
+        <p class="field-hint">Si lo dejás destildado, cada compra conserva su nombre pero se agrupan juntas.</p>
+        <div class="flex items-center justify-end gap-2" style="padding-top:0.4rem;">
+          <button type="button" data-close-modal="modal-merge-groups" class="btn btn-secondary btn-sm">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm">Juntar ahora</button>
         </div>
       </form>
     </div>
@@ -2454,6 +2555,8 @@
       hideCompletedAccounts: false,
       importPreview: [],
       expandedAccounts: {},
+      mergeMode: false,
+      selectedAccounts: {},
       expandedMondays: {},
       mondaysInitialized: false,
     };
@@ -3390,7 +3493,7 @@ function out(obj) {
     // =========================================================================
     // MODALES (accesibles + Escape + restauración de foco)
     // =========================================================================
-    const MODAL_IDS = ['modal-import', 'modal-add', 'modal-account', 'modal-fixed', 'modal-sync', 'modal-confirm'];
+    const MODAL_IDS = ['modal-import', 'modal-add', 'modal-account', 'modal-merge-groups', 'modal-fixed', 'modal-sync', 'modal-confirm'];
 
     function openModal(id) {
       lastFocusedBeforeModal = document.activeElement;
@@ -3410,7 +3513,7 @@ function out(obj) {
     }
 
     function getTopOpenModalId() {
-      const openOrder = ['modal-confirm', 'modal-fixed', 'modal-account', 'modal-add', 'modal-import', 'modal-sync'];
+      const openOrder = ['modal-confirm', 'modal-merge-groups', 'modal-fixed', 'modal-account', 'modal-add', 'modal-import', 'modal-sync'];
       return openOrder.find(id => !document.getElementById(id).classList.contains('hidden')) || null;
     }
 
@@ -4082,6 +4185,25 @@ function out(obj) {
       document.getElementById('btn-toggle-completed-accounts').textContent =
         state.hideCompletedAccounts ? 'Mostrar completadas' : 'Ocultar completadas';
 
+      const btnMerge = document.getElementById('btn-toggle-merge-mode');
+      const mergeBar = document.getElementById('accounts-merge-bar');
+      if (btnMerge) {
+        btnMerge.className = `btn ${state.mergeMode ? 'btn-primary' : 'btn-secondary'} btn-sm`;
+        btnMerge.innerHTML = `${icon('layers', 14)}<span>${state.mergeMode ? 'Seleccionando...' : 'Juntar grupos'}</span>`;
+      }
+      const selectedKeys = Object.keys(state.selectedAccounts).filter(k => state.selectedAccounts[k] && state.items.some(it => (it.account || it.name) === k));
+      if (mergeBar) {
+        mergeBar.classList.toggle('hidden', !state.mergeMode);
+        if (state.mergeMode) {
+          const selCuotas = state.items.filter(it => selectedKeys.includes(it.account || it.name)).length;
+          document.getElementById('merge-selected-count').textContent = String(selectedKeys.length);
+          document.getElementById('merge-selected-summary').textContent = selectedKeys.length === 0
+            ? 'Elegí 2 o más grupos para juntarlos'
+            : `${selectedKeys.length} ${selectedKeys.length === 1 ? 'grupo' : 'grupos'} (${selCuotas} cuotas)`;
+          document.getElementById('btn-open-merge-modal').disabled = selectedKeys.length < 2;
+        }
+      }
+
       const wrap = document.getElementById('accounts-detail-list');
       if (accounts.length === 0) {
         wrap.innerHTML = `<div class="card empty-state">No hay cuentas para mostrar.</div>`;
@@ -4092,37 +4214,43 @@ function out(obj) {
         const total = acc.paidCount + acc.pendingCount;
         const pct = total > 0 ? Math.round((acc.paidCount / total) * 100) : 0;
         const done = acc.pendingCount === 0;
-        const isOpen = !!state.expandedAccounts[acc.key];
+        const isSelected = !!state.selectedAccounts[acc.key];
+        const isOpen = !state.mergeMode && !!state.expandedAccounts[acc.key];
         const safeKey = escapeHtml(acc.key);
         const sortedItems = [...acc.items].sort((a, b) => a.date.localeCompare(b.date));
 
         return `
-          <div class="card acc-card">
+          <div class="card acc-card ${state.mergeMode ? 'selectable' : ''} ${state.mergeMode && isSelected ? 'selected' : ''}">
             <div class="acc-card-header-wrap">
-              <button type="button" data-toggle-acc="${safeKey}" class="acc-card-header" aria-expanded="${isOpen}">
-                <div>
-                  <div class="flex items-center gap-2 wrap">
-                    <h3 class="acc-card-title">${safeKey}</h3>
-                    ${done
-                      ? `<span class="pill pill-sage-solid">Completada</span>`
-                      : `<span class="pill pill-ochre">${acc.pendingCount} ${acc.pendingCount === 1 ? 'pendiente' : 'pendientes'}</span>`
-                    }
+              <button type="button" ${state.mergeMode ? `data-select-acc="${safeKey}"` : `data-toggle-acc="${safeKey}"`} class="acc-card-header" aria-expanded="${isOpen}">
+                <div class="flex items-center gap-2" style="min-width:0;">
+                  ${state.mergeMode ? `<span class="acc-select-check" aria-hidden="true">${icon('check', 13)}</span>` : ''}
+                  <div style="min-width:0;">
+                    <div class="flex items-center gap-2 wrap">
+                      <h3 class="acc-card-title">${safeKey}</h3>
+                      ${done
+                        ? `<span class="pill pill-sage-solid">Completada</span>`
+                        : `<span class="pill pill-ochre">${acc.pendingCount} ${acc.pendingCount === 1 ? 'pendiente' : 'pendientes'}</span>`
+                      }
+                    </div>
+                    <p class="section-sub">${acc.paidCount} de ${total} pagadas (${pct}%)${done ? '' : ` · Próximo: ${formatDateShort(acc.nextDue)}`}</p>
                   </div>
-                  <p class="section-sub">${acc.paidCount} de ${total} pagadas (${pct}%)${done ? '' : ` · Próximo: ${formatDateShort(acc.nextDue)}`}</p>
                 </div>
                 <div class="flex items-center gap-3">
                   <div class="text-right">
                     <div class="acc-tile-val tabular" style="font-size:1.125rem; ${done ? 'color:var(--sage-dark);' : ''}">${done ? formatARS(acc.paidAmount) : formatARS(acc.pendingAmount)}</div>
                     <div class="text-xs text-muted">${done ? 'Total abonado' : 'Resta pagar'}</div>
                   </div>
-                  <span style="color:var(--muted);">${icon(isOpen ? 'chevron-up' : 'chevron-down', 18)}</span>
+                  ${state.mergeMode ? '' : `<span style="color:var(--muted);">${icon(isOpen ? 'chevron-up' : 'chevron-down', 18)}</span>`}
                 </div>
               </button>
+              ${state.mergeMode ? '' : `
               <div class="acc-header-actions">
                 <button type="button" data-edit-account="${safeKey}" class="btn btn-secondary btn-icon-sm" title="Renombrar grupo o ajustar monto" aria-label="Renombrar grupo ${safeKey}">
                   ${icon('pencil', 15)}
                 </button>
               </div>
+              `}
             </div>
             <div class="progress-track thin flush">
               <div class="progress-fill ${done ? '' : 'ochre'}" style="width:${pct}%"></div>
@@ -4146,6 +4274,30 @@ function out(obj) {
           </div>
         `;
       }).join('');
+    }
+
+    function exitMergeMode() {
+      state.mergeMode = false;
+      state.selectedAccounts = {};
+      renderAccountsView();
+    }
+
+    function openMergeGroupsModal() {
+      const selected = Object.keys(state.selectedAccounts).filter(k => state.selectedAccounts[k] && state.items.some(it => (it.account || it.name) === k));
+      if (selected.length < 2) return;
+      const totalItems = state.items.filter(it => selected.includes(it.account || it.name)).length;
+      document.getElementById('modal-merge-sub').textContent = `${selected.length} grupos · ${totalItems} cuotas en total`;
+      document.getElementById('merge-source-chips').innerHTML = selected.map(k =>
+        `<button type="button" data-pick-merge-name="${escapeHtml(k)}" class="merge-chip-pick">${escapeHtml(k)}</button>`
+      ).join('');
+      const inp = document.getElementById('merge-target-name');
+      // Sugerir el nombre más corto (ej. "GOcuotas" antes que "GOcuotas · $28.880 (días 7/8)")
+      const suggested = [...selected].sort((a, b) => a.length - b.length)[0];
+      inp.value = suggested;
+      document.getElementById('merge-rename-items').checked = false;
+      updateAccountsDatalist();
+      openModal('modal-merge-groups');
+      setTimeout(() => inp.select(), 45);
     }
 
     function renderLunesView() {
@@ -5526,6 +5678,14 @@ Rules: amounts are Argentine pesos written as plain numbers (no currency symbols
           return;
         }
 
+        const accSelect = e.target.closest('[data-select-acc]');
+        if (accSelect) {
+          const acc = accSelect.dataset.selectAcc;
+          state.selectedAccounts[acc] = !state.selectedAccounts[acc];
+          renderAccountsView();
+          return;
+        }
+
         const accToggle = e.target.closest('[data-toggle-acc]');
         if (accToggle) {
           const acc = accToggle.dataset.toggleAcc;
@@ -5612,6 +5772,47 @@ Rules: amounts are Argentine pesos written as plain numbers (no currency symbols
       document.getElementById('btn-toggle-completed-accounts').addEventListener('click', () => {
         state.hideCompletedAccounts = !state.hideCompletedAccounts;
         renderAccountsView();
+      });
+
+      document.getElementById('btn-toggle-merge-mode').addEventListener('click', () => {
+        if (state.mergeMode) exitMergeMode();
+        else { state.mergeMode = true; state.selectedAccounts = {}; renderAccountsView(); }
+      });
+      document.getElementById('btn-cancel-merge').addEventListener('click', exitMergeMode);
+      document.getElementById('btn-open-merge-modal').addEventListener('click', openMergeGroupsModal);
+      document.getElementById('merge-source-chips').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-pick-merge-name]');
+        if (chip) document.getElementById('merge-target-name').value = chip.dataset.pickMergeName;
+      });
+      document.getElementById('form-merge-groups').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const target = document.getElementById('merge-target-name').value.trim();
+        const renameItems = document.getElementById('merge-rename-items').checked;
+        const sources = new Set(Object.keys(state.selectedAccounts).filter(k => state.selectedAccounts[k]));
+        if (!target || sources.size < 2) return;
+
+        const snap = snapshotItems();
+        const now = Date.now();
+        let moved = 0;
+        state.items.forEach(it => {
+          const curAcc = it.account || it.name;
+          if (sources.has(curAcc)) {
+            it.account = target;
+            if (renameItems) it.name = target;
+            it.updatedAt = now;
+            moved++;
+          }
+        });
+        sources.forEach(k => delete state.expandedAccounts[k]);
+        state.expandedAccounts[target] = true;
+        state.mergeMode = false;
+        state.selectedAccounts = {};
+        saveState();
+        refreshUI('all');
+        closeModal('modal-merge-groups');
+        showToast(`${sources.size} grupos juntados en «${target}» (${moved} cuotas)`, {
+          undoFn: () => { restoreSnapshot(snap); showToast('Fusión deshecha'); },
+        });
       });
 
       // Modales
